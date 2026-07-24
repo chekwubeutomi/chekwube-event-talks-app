@@ -11,6 +11,11 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentPresetStyle = 'standard';
   let bookmarkedIds = new Set(JSON.parse(localStorage.getItem('bq_bookmarks') || '[]'));
 
+  // Theme Toggle Elements
+  const themeToggleBtn = document.getElementById('themeToggleBtn');
+  const themeIcon = document.getElementById('themeIcon');
+  const themeText = document.getElementById('themeText');
+
   // DOM Elements
   const exportCsvBtn = document.getElementById('exportCsvBtn');
   const refreshBtn = document.getElementById('refreshBtn');
@@ -501,12 +506,38 @@ document.addEventListener('DOMContentLoaded', () => {
 
   launchTweetBtn.addEventListener('click', launchTwitterIntent);
 
-  // Keyboard accessibility
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !tweetModal.classList.contains('hidden')) {
-      closeTweetModal();
+  // --------------------------------------------------------------------------
+  // Theme Toggle Logic
+  // --------------------------------------------------------------------------
+  function applyTheme(theme) {
+    if (theme === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+      if (themeIcon) themeIcon.className = 'fa-solid fa-moon';
+      if (themeText) themeText.textContent = 'Dark';
+      localStorage.setItem('bq_theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+      if (themeIcon) themeIcon.className = 'fa-solid fa-sun';
+      if (themeText) themeText.textContent = 'Light';
+      localStorage.setItem('bq_theme', 'dark');
     }
-  });
+  }
+
+  function initTheme() {
+    const savedTheme = localStorage.getItem('bq_theme') || 'dark';
+    applyTheme(savedTheme);
+  }
+
+  if (themeToggleBtn) {
+    themeToggleBtn.addEventListener('click', () => {
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+      applyTheme(isLight ? 'dark' : 'light');
+      showToast(`Switched to ${isLight ? 'Dark' : 'Light'} mode`, 'info');
+    });
+  }
+
+  // Initialize theme on startup
+  initTheme();
 
   // Initial Fetch
   fetchReleaseNotes(false);
