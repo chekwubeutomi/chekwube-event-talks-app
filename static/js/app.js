@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let bookmarkedIds = new Set(JSON.parse(localStorage.getItem('bq_bookmarks') || '[]'));
 
   // DOM Elements
+  const exportCsvBtn = document.getElementById('exportCsvBtn');
   const refreshBtn = document.getElementById('refreshBtn');
   const refreshIcon = document.getElementById('refreshIcon');
   const refreshText = document.getElementById('refreshText');
@@ -228,7 +229,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (action === 'bookmark') {
           toggleBookmark(id);
         } else if (action === 'copy') {
-          copyToClipboard(item.text, 'Release note text copied to clipboard!');
+          const formattedNote = `[BigQuery Release Note - ${item.date}]\nCategory: ${item.category}\n\n${item.text}\n\nDoc Link: ${item.link}`;
+          copyToClipboard(formattedNote, 'Release note copied to clipboard!', btn);
         } else if (action === 'tweet') {
           openTweetModal(item);
         }
@@ -345,15 +347,64 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // --------------------------------------------------------------------------
-  // Helper Utilities
+  // Helper Utilities & Export
   // --------------------------------------------------------------------------
-  function copyToClipboard(text, successMsg) {
+  function copyToClipboard(text, successMsg, btnElement = null) {
     navigator.clipboard.writeText(text).then(() => {
       showToast(successMsg || 'Copied to clipboard!', 'success');
+      
+      if (btnElement) {
+        btnElement.classList.add('copied');
+        const icon = btnElement.querySelector('i');
+        const origIconClass = icon ? icon.className : '';
+        if (icon) icon.className = 'fa-solid fa-check';
+
+        setTimeout(() => {
+          btnElement.classList.remove('copied');
+          if (icon) icon.className = origIconClass;
+        }, 1500);
+      }
     }).catch(err => {
       console.error('Clipboard copy failed:', err);
       showToast('Failed to copy to clipboard', 'error');
     });
+  }
+
+  function exportToCSV() {
+    const filtered = getFilteredUpdates();
+    if (!filtered || filtered.length === 0) {
+      showToast('No release notes available to export', 'error');
+      return;
+    }
+
+    const headers = ["Date", "Category", "Summary", "Documentation_URL"];
+    const csvRows = [headers.join(",")];
+
+    filtered.forEach(item => {
+      const escapeCsv = (str) => `"${(str || '').replace(/"/g, '""')}"`;
+      const row = [
+        escapeCsv(item.date),
+        escapeCsv(item.category),
+        escapeCsv(item.text),
+        escapeCsv(item.link)
+      ];
+      csvRows.push(row.join(","));
+    });
+
+    const csvContent = csvRows.join("\n");
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+
+    const dateStr = new Date().toISOString().split('T')[0];
+    const downloadLink = document.createElement("a");
+    downloadLink.setAttribute("href", url);
+    downloadLink.setAttribute("download", `BigQuery_Release_Notes_${dateStr}.csv`);
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    document.body.removeChild(downloadLink);
+    URL.revokeObjectURL(url);
+
+    showToast(`Exported ${filtered.length} release notes to CSV!`, 'success');
   }
 
   function showToast(message, type = 'info') {
@@ -386,6 +437,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // --------------------------------------------------------------------------
   // Event Listeners
   // --------------------------------------------------------------------------
+  if (exportCsvBtn) exportCsvBtn.addEventListener('click', exportToCSV);
   refreshBtn.addEventListener('click', () => fetchReleaseNotes(true));
 
   searchInput.addEventListener('input', (e) => {
