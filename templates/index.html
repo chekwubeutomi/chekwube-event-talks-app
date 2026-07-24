@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BigQuery Release Notes Radar</title>
+  <meta name="description" content="Explore live Google BigQuery release notes, filter updates, and share features directly on Twitter/X.">
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <!-- Header / Navigation -->
+  <header class="app-header">
+    <div class="header-container">
+      <div class="brand">
+        <div class="brand-logo">
+          <i class="fa-solid fa-database"></i>
+          <span class="sparkle"><i class="fa-solid fa-bolt"></i></span>
+        </div>
+        <div class="brand-text">
+          <h1>BigQuery <span>Release Radar</span></h1>
+          <p class="subtitle">Live Official Release Notes & Social Sharing Hub</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="refreshBtn" class="btn btn-primary" title="Refresh RSS Feed">
+          <i id="refreshIcon" class="fa-solid fa-arrows-rotate"></i>
+          <span id="refreshText">Refresh Feed</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="main-container">
+
+    <!-- Top Dashboard Stats -->
+    <section class="stats-overview">
+      <div class="stat-card">
+        <div class="stat-icon icon-total"><i class="fa-solid fa-list-check"></i></div>
+        <div class="stat-info">
+          <span class="stat-value" id="statTotalCount">0</span>
+          <span class="stat-label">Total Updates</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon icon-feature"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+        <div class="stat-info">
+          <span class="stat-value" id="statFeatureCount">0</span>
+          <span class="stat-label">New Features</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon icon-change"><i class="fa-solid fa-rotate"></i></div>
+        <div class="stat-info">
+          <span class="stat-value" id="statChangeCount">0</span>
+          <span class="stat-label">Changes & Fixes</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon icon-status"><i class="fa-solid fa-clock"></i></div>
+        <div class="stat-info">
+          <span class="stat-value" id="statLastUpdated">Just Now</span>
+          <span class="stat-label" id="cacheStatusText">Feed Sync Status</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Controls & Filters Toolbar -->
+    <section class="toolbar-section">
+      <div class="search-box">
+        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+        <input type="text" id="searchInput" placeholder="Search BigQuery release notes (e.g. Iceberg, SQL, ML, Partitioning)...">
+        <button id="clearSearchBtn" class="clear-search-btn hidden" title="Clear Search">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="filter-pills" id="categoryFilters">
+        <button class="pill-btn active" data-category="all">
+          <i class="fa-solid fa-layer-group"></i> All Notes
+        </button>
+        <button class="pill-btn" data-category="Feature">
+          <i class="fa-solid fa-star"></i> Features
+        </button>
+        <button class="pill-btn" data-category="Change">
+          <i class="fa-solid fa-code-compare"></i> Changes
+        </button>
+        <button class="pill-btn" data-category="Issue">
+          <i class="fa-solid fa-bug"></i> Issues
+        </button>
+        <button class="pill-btn" data-category="Deprecated">
+          <i class="fa-solid fa-triangle-exclamation"></i> Deprecated
+        </button>
+        <button class="pill-btn pill-bookmarks" data-category="bookmarks">
+          <i class="fa-solid fa-bookmark"></i> Bookmarked (<span id="bookmarkCount">0</span>)
+        </button>
+      </div>
+    </section>
+
+    <!-- Feed Container / Cards -->
+    <section class="feed-container">
+      <!-- Loading State -->
+      <div id="loadingState" class="loading-state">
+        <div class="spinner-large"></div>
+        <p>Fetching BigQuery release notes from Google Cloud RSS...</p>
+      </div>
+
+      <!-- Empty / No Results State -->
+      <div id="emptyState" class="empty-state hidden">
+        <i class="fa-solid fa-box-open empty-icon"></i>
+        <h3>No Release Notes Found</h3>
+        <p id="emptyStateMessage">Try adjusting your search criteria or category filter.</p>
+        <button id="resetFiltersBtn" class="btn btn-secondary">Reset Filters</button>
+      </div>
+
+      <!-- Cards Grid -->
+      <div id="notesGrid" class="notes-grid hidden"></div>
+    </section>
+  </main>
+
+  <!-- Tweet Composer Modal -->
+  <div id="tweetModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">
+          <i class="fa-brands fa-x-twitter modal-x-icon"></i>
+          <div>
+            <h3>Compose Tweet</h3>
+            <p class="modal-subtitle">Share this BigQuery release note with your network</p>
+          </div>
+        </div>
+        <button id="closeModalBtn" class="close-modal-btn">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Preset Style Buttons -->
+        <div class="style-presets">
+          <span class="preset-label">Preset Style:</span>
+          <button class="preset-btn active" data-style="standard">Standard</button>
+          <button class="preset-btn" data-style="punchy">⚡ Punchy</button>
+          <button class="preset-btn" data-style="technical">🛠️ Technical</button>
+          <button class="preset-btn" data-style="announcement">📢 Announcement</button>
+        </div>
+
+        <!-- Editable Tweet Textarea -->
+        <div class="textarea-wrapper">
+          <textarea id="tweetTextarea" rows="6" placeholder="Craft your tweet..."></textarea>
+          <div class="character-bar-container">
+            <div id="characterBar" class="character-bar"></div>
+          </div>
+        </div>
+
+        <div class="tweet-meta">
+          <span id="charCounter" class="char-counter">0 / 280</span>
+          <span id="charWarning" class="char-warning hidden"><i class="fa-solid fa-circle-exclamation"></i> Exceeds Twitter limit</span>
+        </div>
+
+        <!-- Update Preview Box -->
+        <div class="original-snippet">
+          <div class="snippet-header">
+            <span class="snippet-tag" id="modalSnippetCategory">Category</span>
+            <span class="snippet-date" id="modalSnippetDate">Date</span>
+          </div>
+          <p id="modalSnippetText">Update text preview...</p>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="copyTweetBtn" class="btn btn-secondary">
+          <i class="fa-solid fa-copy"></i> Copy Text
+        </button>
+        <button id="launchTweetBtn" class="btn btn-x-twitter">
+          <i class="fa-brands fa-x-twitter"></i> Tweet Now
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- JavaScript -->
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
